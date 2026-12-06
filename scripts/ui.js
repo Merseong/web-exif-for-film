@@ -47,8 +47,9 @@ function el(tag, className, text) {
   return node;
 }
 
-function iconButton(name, label, onClick, extraClass = "") {
+function iconButton(name, label, onClick, extraClass = "", focusKey = "") {
   const button = el("button", `icon-btn ${extraClass}`.trim());
+  if (focusKey) button.dataset.focusKey = focusKey;
   button.type = "button";
   button.setAttribute("aria-label", label);
   button.title = label;
@@ -57,8 +58,9 @@ function iconButton(name, label, onClick, extraClass = "") {
   return button;
 }
 
-function chip(label, meta, selected, onClick) {
+function chip(label, meta, selected, onClick, focusKey = "") {
   const button = el("button", "chip");
+  if (focusKey) button.dataset.focusKey = focusKey;
   button.type = "button";
   button.setAttribute("aria-pressed", String(selected));
   button.append(el("span", "chip__label", label));
@@ -223,8 +225,14 @@ export function selectedFilm() {
   return state.filmPresets.films.find((f) => f.name === entry.original) || { id: null, name: entry.original };
 }
 
-function filmChip(film, selected) {
-  return chip(film.name, `ISO ${film.iso}`, selected?.name === film.name, () => emit("action:toggleFilm", film));
+function filmChip(film, selected, source) {
+  return chip(
+    film.name,
+    `ISO ${film.iso}`,
+    selected?.name === film.name,
+    () => emit("action:toggleFilm", { ...film, source }),
+    `film:${source}:${film.name}`
+  );
 }
 
 function brandOf(name) {
@@ -266,7 +274,7 @@ export function renderFilmCards() {
     recentWrap.hidden = true;
     all.hidden = true;
     if (!matches.length) results.append(emptyNote(t("empty.noMatch")));
-    matches.forEach((film) => results.append(filmChip(film, selected)));
+    matches.forEach((film) => results.append(filmChip(film, selected, "search")));
     return;
   }
 
@@ -279,7 +287,7 @@ export function renderFilmCards() {
   recentWrap.hidden = recents.length === 0;
   const recentRow = $("filmRecent");
   recentRow.innerHTML = "";
-  recents.forEach((film) => recentRow.append(filmChip(film, selected)));
+  recents.forEach((film) => recentRow.append(filmChip(film, selected, "recent")));
   if (!recents.length && !all.dataset.touched) all.open = true;
 
   $("filmAllSummary").textContent = t("film.showAll", { count: films.length });
@@ -295,7 +303,7 @@ export function renderFilmCards() {
     const block = el("div", "film-brand");
     block.append(el("p", "film-brand__label", brand));
     const row = el("div", "chips");
-    list.forEach((film) => row.append(filmChip(film, selected)));
+    list.forEach((film) => row.append(filmChip(film, selected, "all")));
     block.append(row);
     container.append(block);
   });
@@ -333,8 +341,12 @@ export function renderPresetCards() {
     if (!values.length) row.append(emptyNote(t("empty.noValuesStep2"), "span"));
     values.forEach((value) => {
       row.append(
-        chip(value.label, null, current?.original === value.value, () =>
-          emit("action:togglePreset", { groupId: group.id, valueId: value.id })
+        chip(
+          value.label,
+          null,
+          current?.original === value.value,
+          () => emit("action:togglePreset", { groupId: group.id, valueId: value.id }),
+          `preset:${group.id}:${value.id}`
         )
       );
     });
@@ -439,7 +451,7 @@ export function renderSummary() {
     const li = el("li", "summary__item");
     const text = el("div", "summary__text");
     text.append(el("span", "summary__tag", row.label), el("span", "summary__value", row.value));
-    li.append(text, iconButton("x", t("action.removeNamed", { name: row.label }), row.remove, "icon-btn--sm"));
+    li.append(text, iconButton("x", t("action.removeNamed", { name: row.label }), row.remove, "icon-btn--sm", "summary-remove"));
     list.append(li);
   });
   $("step2Next").disabled = !hasPlannedChanges();
@@ -619,7 +631,7 @@ function startInlineEdit(row, fields, commit) {
   });
 }
 
-function buildRow({ name, meta, active = false, onSelect, onUp, onDown, onEdit, onRemove, isFirst, isLast }) {
+function buildRow({ id, name, meta, active = false, onSelect, onUp, onDown, onEdit, onRemove, isFirst, isLast }) {
   const li = el("li", `row${active ? " row--active" : ""}`);
   const main = el(onSelect ? "button" : "div", "row__main");
   if (onSelect) {
@@ -630,8 +642,9 @@ function buildRow({ name, meta, active = false, onSelect, onUp, onDown, onEdit, 
   main.append(el("span", "row__name", name));
   if (meta) main.append(el("span", "row__meta", meta));
   const actions = el("div", "row__actions");
-  const up = iconButton("up", t("action.moveUp"), onUp, "icon-btn--sm");
-  const down = iconButton("down", t("action.moveDown"), onDown, "icon-btn--sm");
+  if (onSelect) main.dataset.focusKey = `row:${id}:select`;
+  const up = iconButton("up", t("action.moveUp"), onUp, "icon-btn--sm", `row:${id}:up`);
+  const down = iconButton("down", t("action.moveDown"), onDown, "icon-btn--sm", `row:${id}:down`);
   up.disabled = isFirst;
   down.disabled = isLast;
   actions.append(
@@ -669,6 +682,7 @@ export function renderFilmList() {
     const index = films.indexOf(film);
     list.append(
       buildRow({
+        id: film.id,
         name: film.name,
         meta: `ISO ${film.iso}`,
         isFirst: index === 0,
@@ -724,6 +738,7 @@ export function renderPresetGroups() {
 
     list.append(
       buildRow({
+        id: group.id,
         name: group.name,
         meta: group.target.label || tagLabel(group.target.ifd, group.target.key),
         active: group.id === state.presets.activeGroupId,
@@ -758,6 +773,7 @@ export function renderPresetValues() {
   group.values.forEach((value, index) => {
     list.append(
       buildRow({
+        id: value.id,
         name: value.label,
         isFirst: index === 0,
         isLast: index === group.values.length - 1,
@@ -899,6 +915,20 @@ export function closeMergeDialog() {
 
 // ---------- wiring ----------
 
+// Re-rendering replaces DOM nodes; keep keyboard focus on the equivalent control.
+function keepFocus(render) {
+  return (...args) => {
+    const active = document.activeElement;
+    const key = active?.dataset?.focusKey;
+    render(...args);
+    if (!key || document.contains(active)) return;
+    const next =
+      document.querySelector(`[data-focus-key="${CSS.escape(key)}"]`) ||
+      (key === "summary-remove" ? document.querySelector('[data-focus-key="summary-remove"]') || $("step2Next") : null);
+    next?.focus();
+  };
+}
+
 function renderApplyTab() {
   renderStep();
   renderThumbnails();
@@ -933,30 +963,30 @@ export function initUI() {
   });
   setupDialogs();
 
-  on("images", () => {
+  on("images", keepFocus(() => {
     renderStep();
     renderThumbnails();
     renderSummary();
     renderApply();
-  });
+  }));
   on("thumb", updateThumb);
-  on("entries", () => {
+  on("entries", keepFocus(() => {
     renderStep();
     renderFilmCards();
     renderPresetCards();
     renderShotDate();
     renderSummary();
     renderApply();
-  });
-  on("presets", () => {
+  }));
+  on("presets", keepFocus(() => {
     renderPresetGroups();
     renderPresetValues();
     renderPresetCards();
-  });
-  on("films", () => {
+  }));
+  on("films", keepFocus(() => {
     renderFilmCards();
     renderFilmList();
-  });
+  }));
   on("tab", renderTabs);
   on("step", () => {
     renderStep();

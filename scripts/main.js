@@ -202,12 +202,13 @@ on("action:toggleFilm", (film) => {
     toast(error.message, "error");
     return;
   }
-  // Fold the long film list once a film is picked; the selection stays visible above it.
-  const all = $("filmAll");
-  if (all.open && all.contains(document.activeElement)) {
+  // Fold the long film list once a film is picked from it; the selection stays visible above it.
+  if (film.source === "all") {
+    const all = $("filmAll");
     all.open = false;
     all.dataset.touched = "1";
     $("filmSelected").scrollIntoView({ block: "nearest", behavior: "smooth" });
+    $("filmClear").focus({ preventScroll: true });
   }
 });
 
@@ -384,12 +385,14 @@ on("action:openDetail", openImageDetail);
 
 $("filmTargetTag").addEventListener("change", (event) => {
   const option = event.target.selectedOptions[0];
-  // Move an already chosen film name to the new tag.
+  // Move an already chosen film name from the old tag to the new one; the ISO entry stays as is.
+  const previous = filmTarget();
   const film = selectedFilm();
   setFilmTargetTag(option.dataset.ifd, option.dataset.key, option.dataset.label);
   if (film) {
-    clearFilm();
-    emit("action:toggleFilm", { name: film.name, iso: getEntry(ISO_TAG.ifd, ISO_TAG.key)?.original || film.iso });
+    state.entries = state.entries.filter((e) => !(e.ifd === previous.ifd && e.key === previous.key));
+    const target = filmTarget();
+    setEntry(target.ifd, target.key, film.name, target.label);
   }
   toast(t("film.targetChanged", { tag: option.dataset.label }), "success");
 });

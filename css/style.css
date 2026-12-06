@@ -1909,8 +1909,18 @@ button.row__main:hover {
   }
 
   .row__main {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
     padding-inline: 12px;
+  }
+
+  .row__name {
+    overflow-wrap: normal;
+    word-break: break-word;
+  }
+
+  .detail-table {
+    font-size: 12px;
   }
 
   .btn--lg {

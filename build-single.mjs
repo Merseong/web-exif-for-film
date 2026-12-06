@@ -105,7 +105,9 @@ async function main() {
   const bodyContent = bodyMatch ? bodyMatch[1] : "";
 
   // Remove external script/link tags
+  const iconDataUrl = `data:image/png;base64,${readFileSync(join(ROOT, "icons/icon-192.png")).toString("base64")}`;
   const cleanBody = bodyContent
+    .replace(/src="icons\/icon-192\.png"/g, `src="${iconDataUrl}"`)
     .replace(/<script[^>]*src=["'][^"']*["'][^>]*>[\s\S]*?<\/script>/g, "")
     .replace(/<script[^>]*type=["']module["'][^>]*>[\s\S]*?<\/script>/g, "")
     .replace(/<script>[\s\S]*?serviceWorker[\s\S]*?<\/script>/g, "")
