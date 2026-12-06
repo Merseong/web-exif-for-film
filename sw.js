@@ -1,17 +1,17 @@
-const CACHE_NAME = "exif-editor-v1";
+const CACHE_NAME = "exif-editor-v2";
 
 const PRECACHE_URLS = [
-  "/",
-  "/index.html",
-  "/css/style.css",
-  "/scripts/main.js",
-  "/scripts/state.js",
-  "/scripts/ui.js",
-  "/scripts/exifEditor.js",
-  "/scripts/fileHandler.js",
-  "/scripts/presets.js",
-  "/scripts/i18n.js",
-  "/favicon.ico",
+  "./",
+  "./index.html",
+  "./css/style.css",
+  "./scripts/main.js",
+  "./scripts/state.js",
+  "./scripts/ui.js",
+  "./scripts/exifEditor.js",
+  "./scripts/fileHandler.js",
+  "./scripts/presets.js",
+  "./scripts/i18n.js",
+  "./favicon.ico",
 ];
 
 const CDN_URLS = [
@@ -45,7 +45,7 @@ self.addEventListener("fetch", (event) => {
   // Network first for navigation, cache first for assets
   if (event.request.mode === "navigate") {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match("/index.html"))
+      fetch(event.request).catch(() => caches.match("./index.html"))
     );
     return;
   }

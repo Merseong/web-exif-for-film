@@ -2,7 +2,7 @@
   "name": "EXIF Batch Editor",
   "short_name": "EXIF Editor",
   "description": "Browser-only EXIF batch editor for scanned film images",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#7c3aed",
