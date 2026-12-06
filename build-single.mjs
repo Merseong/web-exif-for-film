@@ -33,178 +33,25 @@ function fetchUrl(url) {
   });
 }
 
-/**
- * Module definitions with explicit dependency mapping.
- * `id` is the registry key. `file` is the source path.
- * `imports` maps local variable names to `registryKey.exportName`.
- * `exports` lists the names this module exports.
- */
-const MODULES = [
-  {
-    id: "i18n",
-    file: "scripts/i18n.js",
-    imports: {},
-    exports: ["t", "initI18n", "setLang", "getLang"],
-  },
-  {
-    id: "state",
-    file: "scripts/state.js",
-    imports: {},
-    exports: ["state", "on", "emit", "nextId", "resetState"],
-  },
-  {
-    id: "exifEditor",
-    file: "scripts/exifEditor.js",
-    imports: {
-      "state": "state.state",
-      "emit": "state.emit",
-    },
-    exports: [
-      "COMMON_IFD0_TAGS", "COMMON_EXIF_TAGS", "TAG_LABELS",
-      "addEntry", "setEntry", "clearEntries", "removeEntry", "applyExifToImages",
-    ],
-  },
-  {
-    id: "fileHandler",
-    file: "scripts/fileHandler.js",
-    imports: {
-      "nextId": "state.nextId",
-      "state": "state.state",
-      "emit": "state.emit",
-    },
-    exports: ["handleFiles", "removeImage"],
-  },
-  {
-    id: "presets",
-    file: "scripts/presets.js",
-    imports: {
-      "state": "state.state",
-      "emit": "state.emit",
-    },
-    exports: [
-      "normalizePresets", "initPresetStore", "getPresetGroups",
-      "getActivePresetGroup", "setActivePresetGroup",
-      "addPresetGroup", "removePresetGroup",
-      "addPresetValue", "removePresetValue", "getPresetValue",
-      "renameGroup", "renameValue", "reorderGroup", "reorderValue",
-      "exportPresetJson", "importPresetFile", "importPresetJson",
-      "mergePresets", "hardClearPresets", "resetPresetsToDefault", "getDefaultPresets",
-    ],
-  },
-  {
-    id: "filmPresets",
-    file: "scripts/filmPresets.js",
-    imports: {
-      "state": "state.state",
-      "emit": "state.emit",
-    },
-    exports: [
-      "initFilmStore", "getFilms", "getFilmTargetTag", "getFilmIsoTag",
-      "setFilmTargetTag", "addFilm", "removeFilm", "renamFilm", "reorderFilm",
-      "resetFilmsToDefault", "hardClearFilms", "getDefaultFilms",
-      "exportFilmJson", "importFilmJson", "mergeFilms",
-    ],
-  },
-  {
-    id: "ui",
-    file: "scripts/ui.js",
-    imports: {
-      "state": "state.state",
-      "on": "state.on",
-      "emit": "state.emit",
-      "TAG_LABELS": "exifEditor.TAG_LABELS",
-      "t": "i18n.t",
-    },
-    exports: [
-      "initUI", "rerenderAll",
-      "updateUploadStatus", "updateApplyStatus", "updatePresetStatus",
-      "showLoading", "hideLoading", "showImageDetail",
-      "renderEntries", "renderImages", "renderPresetGroups", "renderPresetValues",
-      "renderPresetCards", "renderThumbnails", "renderEntryChips",
-      "renderApplySummary", "renderTabs", "renderStepper", "renderStep",
-      "showMergeModal", "hideMergeModal", "getMergeSelections", "getMergeIncoming",
-      "renderFilmCards", "renderFilmList",
-    ],
-  },
-  {
-    id: "version",
-    file: "scripts/version.js",
-    imports: {
-      "t": "i18n.t",
-    },
-    exports: ["CURRENT_VERSION", "initVersionCheck"],
-  },
-  {
-    id: "main",
-    file: "scripts/main.js",
-    imports: {
-      "handleFiles": "fileHandler.handleFiles",
-      "removeImage": "fileHandler.removeImage",
-      "COMMON_IFD0_TAGS": "exifEditor.COMMON_IFD0_TAGS",
-      "COMMON_EXIF_TAGS": "exifEditor.COMMON_EXIF_TAGS",
-      "addEntry": "exifEditor.addEntry",
-      "applyExifToImages": "exifEditor.applyExifToImages",
-      "clearEntries": "exifEditor.clearEntries",
-      "removeEntry": "exifEditor.removeEntry",
-      "setEntry": "exifEditor.setEntry",
-      "state": "state.state",
-      "on": "state.on",
-      "emit": "state.emit",
-      "initUI": "ui.initUI",
-      "rerenderAll": "ui.rerenderAll",
-      "updateApplyStatus": "ui.updateApplyStatus",
-      "updatePresetStatus": "ui.updatePresetStatus",
-      "updateUploadStatus": "ui.updateUploadStatus",
-      "showLoading": "ui.showLoading",
-      "hideLoading": "ui.hideLoading",
-      "showMergeModal": "ui.showMergeModal",
-      "hideMergeModal": "ui.hideMergeModal",
-      "getMergeSelections": "ui.getMergeSelections",
-      "getMergeIncoming": "ui.getMergeIncoming",
-      "renderPresetCards": "ui.renderPresetCards",
-      "initFilmStore": "filmPresets.initFilmStore",
-      "addFilm": "filmPresets.addFilm",
-      "removeFilm": "filmPresets.removeFilm",
-      "renamFilm": "filmPresets.renamFilm",
-      "reorderFilm": "filmPresets.reorderFilm",
-      "resetFilmsToDefault": "filmPresets.resetFilmsToDefault",
-      "hardClearFilms": "filmPresets.hardClearFilms",
-      "getDefaultFilms": "filmPresets.getDefaultFilms",
-      "exportFilmJson": "filmPresets.exportFilmJson",
-      "importFilmJson": "filmPresets.importFilmJson",
-      "mergeFilms": "filmPresets.mergeFilms",
-      "getFilmTargetTag": "filmPresets.getFilmTargetTag",
-      "getFilmIsoTag": "filmPresets.getFilmIsoTag",
-      "setFilmTargetTag": "filmPresets.setFilmTargetTag",
-      "addPresetGroup": "presets.addPresetGroup",
-      "addPresetValue": "presets.addPresetValue",
-      "getActivePresetGroup": "presets.getActivePresetGroup",
-      "getPresetValue": "presets.getPresetValue",
-      "importPresetFile": "presets.importPresetFile",
-      "initPresetStore": "presets.initPresetStore",
-      "removePresetGroup": "presets.removePresetGroup",
-      "removePresetValue": "presets.removePresetValue",
-      "setActivePresetGroup": "presets.setActivePresetGroup",
-      "exportPresetJson": "presets.exportPresetJson",
-      "renameGroup": "presets.renameGroup",
-      "renameValue": "presets.renameValue",
-      "reorderGroup": "presets.reorderGroup",
-      "reorderValue": "presets.reorderValue",
-      "mergePresets": "presets.mergePresets",
-      "normalizePresets": "presets.normalizePresets",
-      "hardClearPresets": "presets.hardClearPresets",
-      "resetPresetsToDefault": "presets.resetPresetsToDefault",
-      "getDefaultPresets": "presets.getDefaultPresets",
-      "initI18n": "i18n.initI18n",
-      "setLang": "i18n.setLang",
-      "getLang": "i18n.getLang",
-      "t": "i18n.t",
-      "initVersionCheck": "version.initVersionCheck",
-      "renderFilmCards": "ui.renderFilmCards",
-    },
-    exports: [],
-  },
-];
+// Module load order (dependencies first). Imports/exports are read from the source files.
+const MODULE_ORDER = ["i18n", "state", "exifEditor", "fileHandler", "presets", "filmPresets", "ui", "version", "main"];
+
+function describeModule(id) {
+  const file = `scripts/${id}.js`;
+  const src = read(file);
+  const imports = {};
+  for (const m of src.matchAll(/^import\s+\{([^}]*)\}\s+from\s+["']\.\/(\w+)\.js["'];?/gm)) {
+    const from = m[2];
+    m[1].split(",").map((part) => part.trim()).filter(Boolean).forEach((part) => {
+      const [name, local = name] = part.split(/\s+as\s+/).map((x) => x.trim());
+      imports[local] = `${from}.${name}`;
+    });
+  }
+  const exports = [...src.matchAll(/^export\s+(?:async\s+)?(?:function\s+(\w+)|(?:const|let|var)\s+(\w+))/gm)].map((m) => m[1] || m[2]);
+  return { id, file, imports, exports };
+}
+
+const MODULES = MODULE_ORDER.map(describeModule);
 
 function buildModuleCode(mod) {
   let src = read(mod.file);
@@ -266,13 +113,16 @@ async function main() {
     .replace(/<link[^>]*rel=["']apple-touch-icon["'][^>]*\/?>/g, "");
 
   const css = read("css/style.css");
+  const fontLinks = (html.match(/<link[^>]*pretendard[^>]*>/gi) || []).join("\n");
 
   const output = `<!doctype html>
-<html lang="en">
+<html lang="ko" data-theme="system">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>EXIF Batch Editor</title>
+<title>Film EXIF Editor</title>
+${fontLinks}
+<script>document.documentElement.dataset.theme = localStorage.getItem("exifEditorTheme") || "system";</script>
 <style>
 ${css}
 </style>

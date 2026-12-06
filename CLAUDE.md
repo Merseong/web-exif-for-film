@@ -4,71 +4,61 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Browser-only EXIF batch editor for scanned film images. Users upload JPEGs, define EXIF tag/value pairs (manually or via presets), apply them in bulk, and download the modified files. No server — everything runs client-side.
+Browser-only EXIF batch editor for scanned film images. Users add JPEGs, choose EXIF values (film, camera/lens presets, date taken, manual tags), and download copies with the EXIF written. No server — everything runs client-side. Original files are never modified: EXIF is written from the original `File` on every download.
 
 ## Development
 
-No build step, bundler, or package manager. Open `index.html` directly or serve with any static server:
+No build step, bundler, or package manager. Serve with any static server:
 
 ```bash
 python3 -m http.server 8000
-# or
-npx serve .
 ```
 
-The only external dependency is **piexifjs**, loaded from CDN (`<script src="https://cdn.jsdelivr.net/npm/piexifjs">`). It exposes a global `piexif` object used in `scripts/exifEditor.js` and `scripts/ui.js`.
+CDN dependencies (loaded as classic `defer` scripts, exposed as globals): **piexifjs** (`piexif`) and **JSZip** (`JSZip`). The Pretendard font is loaded from jsDelivr.
 
-No test framework or linter is configured.
+`node build-single.mjs` bundles everything into `build/exif-editor.html` (released by `.github/workflows/release.yml` on `v*` tags). It reads each module's `import { … } from "./x.js"` and `export` lines automatically; only `MODULE_ORDER` (dependency order) must list a new module.
+
+No test framework or linter is configured. Verify UI changes in a real browser (e.g. Playwright) and check written EXIF with an independent reader.
 
 ## Architecture
 
-All JS uses ES modules (`type="module"` in `index.html`).
+All app JS is ES modules under `scripts/`. Hosted on GitHub Pages at `/web-exif-for-film/`, so every path must be relative (`./sw.js`, `./index.html`).
 
 ### UI Structure
 
-Two-tab layout with a 3-step wizard:
-
-- **Tab: EXIF 적용** — Step 1 (이미지 업로드) → Step 2 (프리셋 선택 + 수동 태그) → Step 3 (적용 & 다운로드)
-- **Tab: 프리셋 관리** — 그룹/값 CRUD, 이름 편집, 순서 변경, JSON Export/Import/Merge
+- **Tab: 편집** — Step 1 (add photos) → Step 2 (film, camera/lens presets, date taken, other tags; sticky summary panel, bottom bar on mobile) → Step 3 (summary, file-name prefix, ZIP/single download, before/after preview dialog)
+- **Tab: 프리셋** — film list (name tag selectable), groups/values CRUD, export, import (selective merge dialog or replace all), "더 보기" menu for defaults/reset/delete
 
 ### Modules
 
-- **`scripts/state.js`** — Single mutable state object + event bus (`on`/`emit`). State fields: `images`, `entries`, `presets`, `activeTab`, `currentStep`.
-- **`scripts/main.js`** — Entry point. Wires DOM event listeners, handles tab/step navigation, dispatches action events to other modules.
-- **`scripts/exifEditor.js`** — EXIF tag definitions (`COMMON_IFD0_TAGS`, `COMMON_EXIF_TAGS`), entry CRUD (`addEntry`/`setEntry`/`removeEntry`/`clearEntries`), and `applyExifToImages()`. Emits `"entries"` or `"images"` after mutations.
-- **`scripts/fileHandler.js`** — Reads uploaded files as data URLs via `FileReader`, pushes to `state.images`, emits `"images"`. Returns result objects (no UI dependency).
-- **`scripts/presets.js`** — Preset groups CRUD + `renameGroup`/`renameValue`/`reorderGroup`/`reorderValue`/`mergePresets`. Persisted to `localStorage`. Emits `"presets"` via `persistPresets()`.
-- **`scripts/ui.js`** — All DOM rendering. Subscribes to state events for auto-rendering via `initUI()`.
+- **`state.js`** — Single mutable state + event bus (`on`/`emit`). Fields: `images`, `entries`, `shotDate`, `presets`, `filmPresets`, `activeTab`, `currentStep`.
+- **`exifEditor.js`** — `EXIF_TAGS` (ifd, key, label, **type**), `parseTagValue()` converts input per EXIF type (Rational → `[num, den]`, Short → int, datetime validation, UTF-8 for text), entries (`setEntry` replaces per tag), `shotDate`, `buildPlan(index)`, `readExif(file)`, `writeExif(file, index)` → Blob.
+- **`fileHandler.js`** — `addFiles` (JPEG filter, dedupe by name+size, natural sort = frame order), downscaled thumbnails via `createImageBitmap`, `removeImage`, `clearImages`.
+- **`presets.js` / `filmPresets.js`** — localStorage-backed preset groups and films; recently used films (`markFilmUsed` on download).
+- **`ui.js`** — All rendering (DOM built with `textContent`, never `innerHTML` with user data), toast, progress, dialogs (`<dialog>`), merge selection.
+- **`main.js`** — Wires DOM events and `action:*` events to the modules above; download flow.
+- **`i18n.js`** — `t(key, params)`; `data-i18n`, `data-i18n-placeholder`, `data-i18n-aria` attributes.
 
 ### Event Bus
 
-State changes trigger automatic UI updates:
-
 ```
-module mutates state → emit("images"/"entries"/"presets") → ui.js auto-renders
+module mutates state → emit("images" | "entries" | "presets" | "films" | "thumb") → ui.js re-renders
+ui.js user action → emit("action:*") → main.js handles
 ```
-
-UI action events (`"action:*"`) flow from ui.js to main.js:
-- `action:removeImage`, `action:removeEntry`, `action:removePresetGroup`
-- `action:applyPresetValue`, `action:removePresetValue`
-- `action:renameGroup`, `action:renameValue`, `action:reorderGroup`, `action:reorderValue`
-- `action:setActiveGroup`, `action:goToStep`
-
-Navigation events: `"tab"`, `"step"` — triggered by main.js when user switches tabs or steps.
 
 ### Rules
 
-- 사용자에게 표시되는 문자열을 추가/변경할 때, `scripts/i18n.js`의 3개 로케일(ko, en, ja)에 반드시 번역 키를 추가할 것. HTML에는 `data-i18n` / `data-i18n-placeholder` 속성을, JS에서는 `t("key")` 호출을 사용.
+- 사용자에게 표시되는 문자열을 추가/변경할 때, `scripts/i18n.js`의 3개 로케일(ko, en, ja)에 반드시 번역 키를 추가할 것. HTML에는 `data-i18n` / `data-i18n-placeholder` / `data-i18n-aria` 속성을, JS에서는 `t("key")` 호출을 사용. 오류 메시지도 포함.
+- 새 EXIF 태그는 `EXIF_TAGS`에 올바른 `type`과 함께 추가한다. 타입을 틀리면 값이 깨져서 기록된다(예전 FNumber `2/0` 버그).
+- 파일을 추가하거나 이름을 바꾸면 `sw.js`의 `PRECACHE_URLS`와 `CACHE_NAME`도 갱신한다.
 
 ### Key Conventions
 
-- EXIF tags are identified by numeric key + IFD string (`"0th"` or `"Exif"`). Hex display format: `0x` + 4-digit padded hex.
-- Images are stored as base64 data URLs in memory. piexifjs operates on these directly.
-- CSS uses custom properties defined in `:root` (dark theme). BEM-like class naming (`block__element--modifier`).
-- Font stack: Pretendard, Inter, system-ui.
-- Preset merge duplicate detection: groups matched by `target.ifd + target.key`, values by case-insensitive string comparison.
+- EXIF tags are identified by numeric key + IFD string (`"0th"` or `"Exif"`).
+- CSS custom properties in `:root` (light default; dark via `[data-theme="dark"]` or `system` + `prefers-color-scheme`). BEM-like class naming. One accent color, no gradients.
+- Font stack: Pretendard Variable, system-ui.
+- Preset merge duplicate detection: groups matched by `target.ifd + target.key`, values and films by case-insensitive string comparison.
 
-<!-- EXPERIMENTAL:code-mode-style START (2026-11-18 추가) — 효과가 없으면 이 START~END 블록을 통째로 지운다 -->
 ## [실험] 도구 호출 묶기 (Code Mode 방식 흉내)
 
 > **실험 중인 지침.** Claude Code의 실험 기능 `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE`가 하는 일(도구 호출을 코드 한 번으로 묶고, 중간 결과는 코드 안에서 걸러 요약만 남김)을 일반 도구로 흉내 낸다. 이 파일의 다른 지침과 부딪히면 **다른 지침을 따른다.**

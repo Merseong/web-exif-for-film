@@ -1,6 +1,7 @@
 export const state = {
-  images: [], // { id, name, size, dataUrl }
-  entries: [], // { id, ifd, key, keyHex, label, value, original }
+  images: [], // { id, name, file, bytes, size, thumbUrl }
+  entries: [], // { id, ifd, key, label, value, original }
+  shotDate: { date: "", time: "12:00", increment: true }, // DateTimeOriginal per frame
   presets: { groups: [], activeGroupId: null }, // { groups, activeGroupId }
   filmPresets: { films: [], targetTag: null }, // { films, targetTag }
   activeTab: "apply", // "apply" | "presets"
@@ -23,10 +24,4 @@ let idCounter = 0;
 export function nextId() {
   idCounter += 1;
   return idCounter.toString();
-}
-
-export function resetState() {
-  state.images = [];
-  state.entries = [];
-  idCounter = 0;
 }

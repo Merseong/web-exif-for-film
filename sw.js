@@ -1,4 +1,4 @@
-const CACHE_NAME = "exif-editor-v2";
+const CACHE_NAME = "exif-editor-v3";
 
 const PRECACHE_URLS = [
   "./",
@@ -10,8 +10,11 @@ const PRECACHE_URLS = [
   "./scripts/exifEditor.js",
   "./scripts/fileHandler.js",
   "./scripts/presets.js",
+  "./scripts/filmPresets.js",
   "./scripts/i18n.js",
+  "./scripts/version.js",
   "./favicon.ico",
+  "./icons/icon-192.png",
 ];
 
 const CDN_URLS = [
@@ -20,47 +23,46 @@ const CDN_URLS = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll([...PRECACHE_URLS, ...CDN_URLS]);
-    })
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll([...PRECACHE_URLS, ...CDN_URLS])));
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      )
-    )
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
+function putInCache(request, response) {
+  if (response.ok && request.method === "GET") {
+    const copy = response.clone();
+    caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+  }
+  return response;
+}
+
 self.addEventListener("fetch", (event) => {
-  // Network first for navigation, cache first for assets
-  if (event.request.mode === "navigate") {
+  const { request } = event;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+
+  // Own files: network first so a new deploy shows up right away; cache keeps it working offline.
+  if (url.origin === self.location.origin) {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match("./index.html"))
+      fetch(request)
+        .then((response) => putInCache(request, response))
+        .catch(() =>
+          caches.match(request).then((cached) => cached || (request.mode === "navigate" ? caches.match("./index.html") : Response.error()))
+        )
     );
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        // Cache successful GET responses
-        if (response.ok && event.request.method === "GET") {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      });
-    })
-  );
+  // CDN libraries and fonts: cache first.
+  if (url.hostname === "cdn.jsdelivr.net") {
+    event.respondWith(caches.match(request).then((cached) => cached || fetch(request).then((response) => putInCache(request, response))));
+  }
 });

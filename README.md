@@ -6,12 +6,16 @@ Upload JPEGs, configure EXIF tags (manually or via presets), apply them in bulk,
 
 ## Features
 
-- **3-step wizard** — Upload → EXIF settings → Apply & Download
-- **Preset system** — Film / Camera / FocalLength / Dev groups with one-click apply
-- **Preset management** — Add, rename, reorder, delete groups & values. JSON export/import/merge
-- **ZIP download** — Batch download all edited images as a single ZIP
+- **3-step flow** — Add photos → Choose EXIF → Download. Originals are never modified; EXIF is written fresh on every download.
+- **Film presets** — Film name + ISO in one tap, recently used films first, search by name or ISO
+- **Camera / lens presets** — Groups of values per EXIF tag (Make, FocalLength, LensModel …), tap again to deselect
+- **Date taken** — Writes DateTimeOriginal, optionally +1 minute per frame in file-name order so photo apps keep the roll in order
+- **Type-aware values** — Rational tags accept `2.8`, `f/2.8`, `1/125`; integers and dates are validated; non-ASCII text is written as UTF-8
+- **Before / after preview** — Open any photo to compare its current EXIF with what will be written
+- **ZIP download** — Whole roll as one ZIP with progress, or single files; optional file-name prefix
+- **Preset backup** — Export to JSON, import with per-item selection or replace everything
 - **i18n** — Korean, English, Japanese
-- **Light/Dark theme** — System preference or manual toggle
+- **Light / Dark theme** — System preference or manual toggle
 
 ## Getting Started
 
@@ -41,7 +45,7 @@ Output: `build/exif-editor.html`. Open it directly in any browser with no server
 - [x] ZIP batch download (JSZip)
 - [x] i18n (ko / en / ja)
 - [x] Light / Dark / System theme
-- [ ] EXIF viewer / extractor
+- [x] EXIF viewer (before / after per photo)
 - [x] PWA setting (manifest + service worker, icons TBD)
 - [ ] CD setting
 

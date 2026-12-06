@@ -1,10 +1,19 @@
 import { t } from "./i18n.js";
 
-export const CURRENT_VERSION = "0.1.0";
+export const CURRENT_VERSION = "0.2.0";
 
 const REPO = "Merseong/web-exif-for-film";
 const CHECK_INTERVAL = 1000 * 60 * 60; // 1 hour
 const CACHE_KEY = "exifEditorLatestVersion";
+
+function isNewer(tag) {
+  const parse = (v) => String(v || "").replace(/^v/, "").split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const [a, b] = [parse(tag), parse(CURRENT_VERSION)];
+  for (let i = 0; i < 3; i += 1) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+  }
+  return false;
+}
 
 export function initVersionCheck() {
   const footerVersionEl = document.getElementById("footerVersion");
@@ -20,7 +29,7 @@ async function checkForUpdate() {
     // Use cached result if recent
     const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
     if (cached && Date.now() - cached.checkedAt < CHECK_INTERVAL) {
-      if (cached.tag && cached.tag !== `v${CURRENT_VERSION}`) {
+      if (isNewer(cached.tag)) {
         showUpdate(cached.tag, cached.url);
       }
       return;
@@ -34,7 +43,7 @@ async function checkForUpdate() {
 
     localStorage.setItem(CACHE_KEY, JSON.stringify({ tag, url, checkedAt: Date.now() }));
 
-    if (tag && tag !== `v${CURRENT_VERSION}`) {
+    if (isNewer(tag)) {
       showUpdate(tag, url);
     }
   } catch {
@@ -53,10 +62,10 @@ function showUpdate(tag, url) {
     message.textContent = t("update.available", { version: tag });
     link.href = url;
     link.textContent = t("update.download");
-    banner.classList.remove("update-banner--hidden");
+    banner.hidden = false;
 
     dismiss?.addEventListener("click", () => {
-      banner.classList.add("update-banner--hidden");
+      banner.hidden = true;
     });
   }
 
@@ -68,7 +77,7 @@ function showUpdate(tag, url) {
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     a.textContent = t("update.newVersion", { version: tag });
-    a.style.color = "var(--accent-strong)";
+    a.className = "footer__update";
     footerUpdate.appendChild(a);
   }
 }

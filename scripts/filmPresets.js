@@ -1,4 +1,5 @@
 import { state, emit } from "./state.js";
+import { t } from "./i18n.js";
 
 const STORAGE_KEY = "exifFilmPresets";
 
@@ -109,7 +110,7 @@ function normalizeFilmStore(raw) {
     };
   }
 
-  if (films.length === 0) {
+  if (!Array.isArray(parsed.films)) {
     return cloneFilms(DEFAULT_FILMS);
   }
 
@@ -149,14 +150,14 @@ export function setFilmTargetTag(ifd, key, label) {
 
 export function addFilm(name, iso) {
   const trimmed = name.trim();
-  if (!trimmed) throw new Error("Film name is required.");
+  if (!trimmed) throw new Error(t("err.filmName"));
   const isoNum = Number(iso);
-  if (!Number.isFinite(isoNum) || isoNum < 0) throw new Error("Valid ISO is required.");
+  if (!Number.isFinite(isoNum) || isoNum < 0) throw new Error(t("err.iso"));
 
   const duplicate = state.filmPresets.films.some(
     (f) => f.name.toLowerCase() === trimmed.toLowerCase()
   );
-  if (duplicate) throw new Error("This film already exists.");
+  if (duplicate) throw new Error(t("err.filmExists"));
 
   const film = { id: generateId(), name: trimmed, iso: isoNum };
   state.filmPresets.films.push(film);
@@ -229,4 +230,24 @@ export function mergeFilms(incoming) {
     }
   });
   persistFilms();
+}
+
+// ---------- recently used films ----------
+
+const RECENT_KEY = "exifRecentFilms";
+const RECENT_MAX = 8;
+
+export function getRecentFilmNames() {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+    return Array.isArray(list) ? list.filter((n) => typeof n === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function markFilmUsed(name) {
+  const list = getRecentFilmNames().filter((n) => n.toLowerCase() !== name.toLowerCase());
+  list.unshift(name);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_MAX)));
 }

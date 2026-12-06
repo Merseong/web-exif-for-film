@@ -1,367 +1,387 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko" data-theme="system">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>EXIF Batch Editor</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+    />
     <link rel="stylesheet" href="css/style.css" />
     <link rel="manifest" href="manifest.json" />
-    <meta name="theme-color" content="#7c3aed" />
+    <meta name="theme-color" content="#6e56cf" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
     <script src="https://cdn.jsdelivr.net/npm/piexifjs" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/jszip@3/dist/jszip.min.js" defer></script>
-    <script type="module" src="scripts/main.js" defer></script>
+    <script type="module" src="scripts/main.js"></script>
     <script>
+      document.documentElement.dataset.theme = localStorage.getItem("exifEditorTheme") || "system";
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker.register("./sw.js");
       }
     </script>
   </head>
   <body>
-    <header class="hero">
-      <div class="hero__content">
-        <div class="hero__top">
-          <h1 class="hero__title" data-i18n="hero.title">EXIF Batch Editor</h1>
-          <div class="hero__controls">
-            <select id="themeSelect" class="hero__select">
-              <option value="system" data-i18n="theme.system">System</option>
-              <option value="dark" data-i18n="theme.dark">Dark</option>
-              <option value="light" data-i18n="theme.light">Light</option>
-            </select>
-            <select id="langSelect" class="hero__select">
-              <option value="ko">한국어</option>
-              <option value="en">English</option>
-              <option value="ja">日本語</option>
-            </select>
+    <header class="appbar">
+      <div class="appbar__inner">
+        <div class="brand">
+          <img class="brand__icon" src="icons/icon-192.png" alt="" width="32" height="32" />
+          <div>
+            <h1 class="brand__title" data-i18n="hero.title">EXIF Batch Editor</h1>
+            <p class="brand__sub" data-i18n="hero.subtitle">Write film info into scanned JPEGs, all in your browser.</p>
           </div>
         </div>
-        <p class="hero__subtitle" data-i18n="hero.subtitle">
-          Upload JPEG files, configure EXIF tags, and apply them in bulk.
-          Everything runs in the browser.
-        </p>
+        <div class="appbar__controls">
+          <label class="visually-hidden" for="themeSelect" data-i18n="theme.label">Theme</label>
+          <select id="themeSelect" class="select select--sm">
+            <option value="system" data-i18n="theme.system">System</option>
+            <option value="dark" data-i18n="theme.dark">Dark</option>
+            <option value="light" data-i18n="theme.light">Light</option>
+          </select>
+          <label class="visually-hidden" for="langSelect" data-i18n="lang.label">Language</label>
+          <select id="langSelect" class="select select--sm">
+            <option value="ko">한국어</option>
+            <option value="en">English</option>
+            <option value="ja">日本語</option>
+          </select>
+        </div>
       </div>
+      <nav class="tabs" role="tablist">
+        <button id="tabBtnApply" class="tab" role="tab" type="button" data-tab="apply" aria-controls="tabApply" data-i18n="tab.apply">Edit</button>
+        <button id="tabBtnPresets" class="tab" role="tab" type="button" data-tab="presets" aria-controls="tabPresets" data-i18n="tab.presets">Presets</button>
+      </nav>
     </header>
 
-    <div id="updateBanner" class="update-banner update-banner--hidden">
+    <div id="updateBanner" class="update-banner" hidden>
       <span id="updateMessage"></span>
       <a id="updateLink" href="#" target="_blank" rel="noopener noreferrer" data-i18n="update.download">Download</a>
-      <button id="updateDismiss" class="update-banner__close" type="button">✕</button>
+      <button id="updateDismiss" class="icon-btn" type="button" data-i18n-aria="action.close" aria-label="Close"></button>
     </div>
 
     <main class="layout">
-      <!-- Tab Navigation -->
-      <nav class="tabs">
-        <button class="tab tab--active" data-tab="apply" data-i18n="tab.apply">EXIF 적용</button>
-        <button class="tab" data-tab="presets" data-i18n="tab.presets">프리셋 관리</button>
-      </nav>
-
-      <!-- ==================== EXIF Apply Tab ==================== -->
-      <div id="tabApply" class="tab-content">
-        <!-- Stepper -->
-        <div id="stepper" class="stepper"></div>
+      <!-- ==================== Edit tab ==================== -->
+      <section id="tabApply" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnApply">
+        <ol id="stepper" class="stepper"></ol>
 
         <!-- Step 1: Upload -->
-        <div id="step1" class="step">
-          <div class="step__body">
-            <section class="panel">
-              <div class="panel__header">
-                <div>
-                  <p class="eyebrow" data-i18n="step1.eyebrow">Step 1</p>
-                  <h2 data-i18n="step1.title">Upload images</h2>
-                  <p class="muted" data-i18n="step1.desc">Select the JPEG files you want to edit.</p>
-                </div>
-                <label class="button button--secondary" for="fileInput" data-i18n="step1.choose">Choose images</label>
-                <input id="fileInput" type="file" accept="image/jpeg" multiple hidden />
-              </div>
-              <div class="panel__body panel__body--column">
-                <div id="dropZone" class="dropzone">
-                  <p class="dropzone__title" data-i18n="step1.dropTitle">Drag & drop JPEGs here</p>
-                  <p class="dropzone__subtitle" data-i18n="step1.dropSubtitle">or click to browse</p>
-                </div>
-                <div id="uploadStatus" class="status"></div>
-                <div id="thumbnailGrid" class="thumbnail-grid"></div>
-              </div>
-            </section>
+        <section id="step1" class="step">
+          <div class="card">
+            <button id="dropZone" class="dropzone" type="button">
+              <span class="dropzone__icon" data-icon="upload"></span>
+              <span class="dropzone__title" data-i18n="step1.dropTitle">Drop scanned JPEGs here</span>
+              <span class="dropzone__hint" data-i18n="step1.dropSubtitle">or click to choose files</span>
+            </button>
+            <input id="fileInput" type="file" accept="image/jpeg,.jpg,.jpeg" multiple hidden />
+
+            <div id="imageListHead" class="list-head" hidden>
+              <p id="imageCount" class="list-head__title"></p>
+              <button id="clearImages" class="btn btn--ghost btn--sm" type="button" data-i18n="step1.clear">Remove all</button>
+            </div>
+            <ul id="thumbnailGrid" class="thumbs"></ul>
           </div>
-          <div class="step__nav">
-            <button id="clearImages" class="button button--ghost" type="button" data-i18n="step1.clear">전체 삭제</button>
-            <button id="step1Next" class="button button--secondary step__next" disabled data-i18n="btn.next">다음 →</button>
+          <div class="step-nav">
+            <span></span>
+            <button id="step1Next" class="btn btn--primary" type="button" disabled data-i18n="step1.next">Next: EXIF</button>
           </div>
-        </div>
+        </section>
 
-        <!-- Step 2: EXIF Settings -->
-        <div id="step2" class="step step--hidden">
-          <div class="step__body">
-            <!-- Film Preset -->
-            <section class="panel">
-              <div class="panel__body panel__body--column">
-                <p class="section-label" data-i18n="film.label">Film</p>
-                <div class="preset-search">
-                  <input id="filmSearch" type="text" data-i18n-placeholder="film.searchPlaceholder" placeholder="Search films..." />
+        <!-- Step 2: EXIF settings -->
+        <section id="step2" class="step" hidden>
+          <div class="step2">
+            <div class="step2__main">
+              <!-- Film -->
+              <section class="card" aria-labelledby="filmHeading">
+                <div class="card__head">
+                  <h2 id="filmHeading" class="card__title" data-i18n="film.label">Film</h2>
+                  <p id="filmHint" class="card__hint"></p>
                 </div>
-                <div id="filmCards" class="preset-card-group__cards"></div>
-                <div id="filmIsoRow" class="film-iso-row film-iso-row--hidden">
-                  <div class="film-iso-row__preview">
-                    <span id="filmIsoLabel" class="film-iso-row__label"></span>
-                    <div id="filmPreviewTags" class="film-preview-tags"></div>
+                <div id="filmSelected" class="film-selected" hidden>
+                  <div class="film-selected__name">
+                    <span class="film-selected__label" data-i18n="film.current">Selected</span>
+                    <strong id="filmSelectedName"></strong>
                   </div>
-                  <div class="film-iso-row__edit">
-                    <label class="field film-iso-row__field">
-                      <span class="field__label" data-i18n="film.isoOverride">ISO</span>
-                      <input id="filmIsoInput" type="number" min="0" step="1" />
-                    </label>
-                    <button id="filmIsoApply" class="button" type="button" data-i18n="film.applyIso">ISO 적용</button>
-                  </div>
+                  <label class="film-selected__iso">
+                    <span>ISO</span>
+                    <input id="filmIsoInput" class="input input--sm" type="number" inputmode="numeric" min="1" step="1" />
+                  </label>
+                  <button id="filmClear" class="btn btn--ghost btn--sm" type="button" data-i18n="film.clear">Clear</button>
                 </div>
-              </div>
-            </section>
-
-            <div class="step__divider"></div>
-
-            <!-- Preset Quick-Pick -->
-            <section class="panel">
-              <div class="panel__body panel__body--column">
-                <p class="section-label" data-i18n="step2.presetLabel">Preset quick-pick</p>
-                <div class="preset-search">
-                  <input id="presetSearch" type="text" data-i18n-placeholder="step2.searchPlaceholder" placeholder="Search presets..." />
+                <input id="filmSearch" class="input" type="search" autocomplete="off" data-i18n-placeholder="film.searchPlaceholder" placeholder="Search films" data-i18n-aria="film.searchPlaceholder" />
+                <div id="filmRecentWrap" class="chip-section" hidden>
+                  <p class="chip-section__label" data-i18n="film.recent">Recently used</p>
+                  <div id="filmRecent" class="chips"></div>
                 </div>
-                <div id="presetCardGroups" class="preset-card-groups"></div>
-              </div>
-            </section>
+                <div id="filmResults" class="chips" hidden></div>
+                <details id="filmAll" class="disclosure">
+                  <summary id="filmAllSummary"></summary>
+                  <div id="filmCards" class="film-brands"></div>
+                </details>
+              </section>
 
-            <div class="step__divider"></div>
+              <!-- Camera, lens… preset groups -->
+              <section class="card" aria-labelledby="presetHeading">
+                <div class="card__head">
+                  <h2 id="presetHeading" class="card__title" data-i18n="step2.presetLabel">Camera &amp; lens</h2>
+                  <p class="card__hint" data-i18n="step2.presetHint">Tap again to deselect.</p>
+                </div>
+                <input id="presetSearch" class="input" type="search" autocomplete="off" hidden data-i18n-placeholder="step2.searchPlaceholder" placeholder="Search presets" data-i18n-aria="step2.searchPlaceholder" />
+                <div id="presetCardGroups" class="preset-groups"></div>
+              </section>
 
-            <!-- Manual Tag Form -->
-            <section class="panel">
-              <div class="panel__body panel__body--column">
-                <p class="section-label" data-i18n="step2.manualLabel">Manual tag entry</p>
-                <form id="entryForm" class="entry-form">
+              <!-- Shooting date -->
+              <section class="card" aria-labelledby="dateHeading">
+                <div class="card__head">
+                  <h2 id="dateHeading" class="card__title" data-i18n="date.title">Date taken</h2>
+                  <p class="card__hint" data-i18n="date.hint">Written to DateTimeOriginal so photos sort by when they were shot, not scanned.</p>
+                </div>
+                <div class="date-row">
                   <label class="field">
-                    <span class="field__label" data-i18n="step2.tagLabel">Tag (IFD0 or ExifIFD)</span>
-                    <select id="tagSelect" required></select>
+                    <span class="field__label" data-i18n="date.date">Date</span>
+                    <input id="shotDate" class="input" type="date" />
+                  </label>
+                  <label class="field">
+                    <span class="field__label" data-i18n="date.time">Time</span>
+                    <input id="shotTime" class="input" type="time" step="60" value="12:00" />
+                  </label>
+                  <button id="shotClear" class="btn btn--ghost" type="button" data-i18n="date.clear" hidden>Clear</button>
+                </div>
+                <label class="check">
+                  <input id="shotIncrement" type="checkbox" checked />
+                  <span data-i18n="date.increment">Add 1 minute per frame, in file-name order</span>
+                </label>
+              </section>
+
+              <!-- Manual entry -->
+              <details class="card card--collapsible" id="manualCard">
+                <summary class="card__summary">
+                  <span class="card__title" data-i18n="step2.manualLabel">Other tags</span>
+                  <span class="card__hint" data-i18n="step2.manualHint">Lens, exposure, artist and more</span>
+                </summary>
+                <form id="entryForm" class="manual-form" novalidate>
+                  <label class="field">
+                    <span class="field__label" data-i18n="step2.tagLabel">Tag</span>
+                    <select id="tagSelect" class="select"></select>
                   </label>
                   <label class="field">
                     <span class="field__label" data-i18n="step2.valueLabel">Value</span>
-                    <input
-                      id="tagValue"
-                      type="text"
-                      data-i18n-placeholder="step2.valuePlaceholder"
-                      placeholder="e.g., Olympus mju"
-                      autocomplete="off"
-                      required
-                    />
+                    <input id="tagValue" class="input" type="text" autocomplete="off" aria-describedby="tagHint tagError" />
                   </label>
-                  <button class="button" type="submit" data-i18n="step2.add">Add</button>
+                  <button class="btn btn--secondary" type="submit" data-i18n="step2.add">Add</button>
+                  <p id="tagHint" class="field__hint"></p>
+                  <p id="tagError" class="field__error" role="alert"></p>
                 </form>
-              </div>
-            </section>
+              </details>
+            </div>
 
-            <div class="step__divider"></div>
-
-            <!-- Entry Chips -->
-            <section class="panel">
-              <div class="panel__body panel__body--column">
-                <p class="section-label" data-i18n="step2.pendingLabel">Pending EXIF entries</p>
-                <div id="entryChips" class="entry-chips"></div>
+            <!-- Summary of what will be written -->
+            <aside class="summary" aria-labelledby="summaryHeading">
+              <div class="summary__head">
+                <h2 id="summaryHeading" class="summary__title" data-i18n="summary.title">EXIF to write</h2>
+                <span id="summaryCount" class="badge"></span>
               </div>
-            </section>
+              <ul id="entryChips" class="summary__list"></ul>
+              <button id="step2Next" class="btn btn--primary btn--block" type="button" data-i18n="step2.next">Next: Download</button>
+            </aside>
           </div>
-          <div class="step__nav">
-            <button id="step2Prev" class="button button--ghost step__prev" data-i18n="btn.prev">← 이전</button>
-            <button id="step2Next" class="button button--secondary step__next" data-i18n="btn.next">다음 →</button>
-          </div>
-        </div>
-
-        <!-- Step 3: Apply & Download -->
-        <div id="step3" class="step step--hidden">
-          <div class="step__body">
-            <section class="panel">
-              <div class="panel__body panel__body--column">
-                <div id="applySummary" class="apply-summary"></div>
-                <div id="applyEntryList" class="apply-entry-list"></div>
-                <div class="apply-actions">
-                  <button id="applyExif" class="button" type="button" data-i18n="step3.applyExif">EXIF 적용</button>
-                  <button id="downloadAll" class="button button--secondary" type="button" data-i18n="step3.downloadAll">전체 다운로드</button>
-                </div>
-                <div id="applyStatus" class="status"></div>
-                <div id="imageList" class="image-grid"></div>
-              </div>
-            </section>
-          </div>
-          <div class="step__nav">
-            <button id="step3Prev" class="button button--ghost step__prev" data-i18n="btn.prev">← 이전</button>
+          <div class="step-nav">
+            <button id="step2Prev" class="btn btn--ghost" type="button" data-i18n="btn.prev">Back</button>
             <span></span>
           </div>
-        </div>
-      </div>
+        </section>
 
-      <!-- ==================== Preset Management Tab ==================== -->
-      <div id="tabPresets" class="tab-content tab-content--hidden">
-        <div class="preset-mgmt__header">
-          <h2 data-i18n="preset.title">프리셋 관리</h2>
-          <div class="preset-mgmt__actions">
-            <button id="hardClearPresets" class="button button--ghost" type="button" data-i18n="preset.hardClear">전체 비우기</button>
-            <button id="resetPresets" class="button button--ghost" type="button" data-i18n="preset.resetDefault">기본값 복원</button>
-            <button id="mergeDefaultPresets" class="button button--ghost" type="button" data-i18n="preset.mergeDefault">기본값 Merge</button>
-            <button id="exportPresets" class="button button--secondary" type="button" data-i18n="preset.export">Export</button>
-            <label class="button button--secondary" for="importPresetsInput" data-i18n="preset.import">Import</label>
-            <input id="importPresetsInput" type="file" accept="application/json" hidden />
-            <label class="button button--accent" for="mergePresetsInput" data-i18n="preset.merge">Merge</label>
-            <input id="mergePresetsInput" type="file" accept="application/json" hidden />
-          </div>
-        </div>
-
-        <!-- Film Management -->
-        <div class="preset-section">
-          <div class="preset-section__header">
-            <h3 data-i18n="film.label">Film</h3>
-            <div class="preset-section__actions">
-              <label class="field field--inline">
-                <span class="field__label" data-i18n="film.targetTag">Name tag</span>
-                <select id="filmTargetTag"></select>
+        <!-- Step 3: Download -->
+        <section id="step3" class="step" hidden>
+          <div class="card">
+            <div class="card__head">
+              <h2 id="applyHeadline" class="card__title"></h2>
+            </div>
+            <ul id="applyEntryList" class="kv-list"></ul>
+            <div class="download">
+              <label class="field download__prefix">
+                <span class="field__label" data-i18n="step3.prefix">File name prefix (optional)</span>
+                <input id="filePrefix" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="exif-" />
               </label>
-              <button id="resetFilms" class="button button--ghost" type="button" data-i18n="preset.resetDefault">Reset</button>
+              <p id="fileNameExample" class="field__hint"></p>
+              <button id="downloadAll" class="btn btn--primary btn--lg" type="button"></button>
+              <div id="progress" class="progress" hidden>
+                <div class="progress__track"><div id="progressBar" class="progress__bar"></div></div>
+                <span id="progressText" class="progress__text"></span>
+              </div>
+              <p id="applyStatus" class="status" role="status"></p>
             </div>
           </div>
-          <form id="filmAddForm" class="entry-form">
+
+          <div class="card">
+            <div class="card__head">
+              <h2 class="card__title" data-i18n="step3.preview">Preview</h2>
+              <p class="card__hint" data-i18n="step3.previewHint">Open a photo to compare its EXIF before and after.</p>
+            </div>
+            <ul id="imageList" class="image-grid"></ul>
+          </div>
+          <div class="step-nav">
+            <button id="step3Prev" class="btn btn--ghost" type="button" data-i18n="btn.prev">Back</button>
+            <span></span>
+          </div>
+        </section>
+      </section>
+
+      <!-- ==================== Presets tab ==================== -->
+      <section id="tabPresets" class="tab-panel" role="tabpanel" aria-labelledby="tabBtnPresets" hidden>
+        <div class="page-head">
+          <div>
+            <h2 class="page-head__title" data-i18n="preset.title">Presets</h2>
+            <p class="card__hint" data-i18n="preset.desc">Saved in this browser. Export a backup to move them elsewhere.</p>
+          </div>
+          <div class="page-head__actions">
+            <button id="exportPresets" class="btn btn--secondary" type="button" data-i18n="preset.export">Export</button>
+            <button id="importPresets" class="btn btn--secondary" type="button" data-i18n="preset.import">Import</button>
+            <input id="importPresetsInput" type="file" accept="application/json,.json" hidden />
+            <details class="menu">
+              <summary class="btn btn--ghost" data-i18n="preset.more">More</summary>
+              <div class="menu__list">
+                <button id="mergeDefaultPresets" class="menu__item" type="button" data-i18n="preset.mergeDefault">Add missing defaults</button>
+                <button id="resetPresets" class="menu__item" type="button" data-i18n="preset.resetDefault">Restore defaults</button>
+                <button id="hardClearPresets" class="menu__item menu__item--danger" type="button" data-i18n="preset.hardClear">Delete everything</button>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- Films -->
+        <section class="card" aria-labelledby="filmMgmtHeading">
+          <div class="card__head card__head--row">
+            <h3 id="filmMgmtHeading" class="card__title" data-i18n="film.label">Film</h3>
+            <label class="field field--inline">
+              <span class="field__label" data-i18n="film.targetTag">Film name goes to</span>
+              <select id="filmTargetTag" class="select select--sm"></select>
+            </label>
+          </div>
+          <form id="filmAddForm" class="inline-form">
             <label class="field">
               <span class="field__label" data-i18n="film.name">Film name</span>
-              <input id="filmAddName" type="text" data-i18n-placeholder="film.namePlaceholder" placeholder="e.g., kodak_portra_400" autocomplete="off" required />
+              <input id="filmAddName" class="input" type="text" autocomplete="off" data-i18n-placeholder="film.namePlaceholder" placeholder="kodak_portra_400" required />
             </label>
-            <label class="field">
+            <label class="field field--narrow">
               <span class="field__label">ISO</span>
-              <input id="filmAddIso" type="number" min="0" step="1" placeholder="e.g., 400" required />
+              <input id="filmAddIso" class="input" type="number" inputmode="numeric" min="1" step="1" placeholder="400" required />
             </label>
-            <button class="button" type="submit" data-i18n="step2.add">Add</button>
+            <button class="btn btn--secondary" type="submit" data-i18n="film.add">Add film</button>
           </form>
-          <div class="preset-search">
-            <input id="filmMgmtSearch" type="text" data-i18n-placeholder="film.searchPlaceholder" placeholder="Search films..." />
-          </div>
-          <ul id="filmList" class="preset-list"></ul>
+          <input id="filmMgmtSearch" class="input" type="search" autocomplete="off" data-i18n-placeholder="film.searchPlaceholder" placeholder="Search films" data-i18n-aria="film.searchPlaceholder" />
+          <ul id="filmList" class="rows"></ul>
           <div id="filmPagination" class="pagination"></div>
-        </div>
-
-        <div class="step__divider"></div>
+        </section>
 
         <div class="preset-grid">
-          <!-- Groups Column -->
-          <div class="preset-column">
-            <h3 data-i18n="preset.groups">Groups</h3>
-            <p class="muted" data-i18n="preset.groupsDesc">Name the group and link it to an EXIF tag.</p>
-            <form id="presetGroupForm" class="entry-form">
+          <!-- Groups -->
+          <section class="card" aria-labelledby="groupsHeading">
+            <div class="card__head">
+              <h3 id="groupsHeading" class="card__title" data-i18n="preset.groups">Groups</h3>
+              <p class="card__hint" data-i18n="preset.groupsDesc">A group is a list of values for one EXIF tag.</p>
+            </div>
+            <form id="presetGroupForm" class="inline-form">
               <label class="field">
                 <span class="field__label" data-i18n="preset.groupName">Group name</span>
-                <input
-                  id="presetGroupName"
-                  type="text"
-                  data-i18n-placeholder="preset.groupNamePlaceholder"
-                  placeholder="e.g., Film, Camera, Lens"
-                  autocomplete="off"
-                  required
-                />
+                <input id="presetGroupName" class="input" type="text" autocomplete="off" data-i18n-placeholder="preset.groupNamePlaceholder" placeholder="Lens" required />
               </label>
               <label class="field">
-                <span class="field__label" data-i18n="preset.tagMapping">EXIF tag mapping</span>
-                <select id="presetGroupTag" required></select>
+                <span class="field__label" data-i18n="preset.tagMapping">EXIF tag</span>
+                <select id="presetGroupTag" class="select"></select>
               </label>
-              <button class="button" type="submit" data-i18n="preset.addGroup">Add group</button>
+              <button class="btn btn--secondary" type="submit" data-i18n="preset.addGroup">Add group</button>
             </form>
-            <ul id="presetGroupList" class="preset-list"></ul>
-          </div>
+            <ul id="presetGroupList" class="rows"></ul>
+          </section>
 
-          <!-- Values Column -->
-          <div class="preset-column">
-            <div class="preset-column__header">
-              <div>
-                <h3 data-i18n="preset.values">Values</h3>
-                <p class="muted" data-i18n="preset.valuesDesc">
-                  Choose the active group and add film/camera/lens presets.
-                </p>
-              </div>
-              <label class="field">
-                <span class="field__label" data-i18n="preset.activeGroup">Active group</span>
-                <select id="activePresetGroup"></select>
+          <!-- Values -->
+          <section class="card" aria-labelledby="valuesHeading">
+            <div class="card__head card__head--row">
+              <h3 id="valuesHeading" class="card__title" data-i18n="preset.values">Values</h3>
+              <label class="field field--inline">
+                <span class="field__label" data-i18n="preset.activeGroup">Group</span>
+                <select id="activePresetGroup" class="select select--sm"></select>
               </label>
             </div>
-
-            <form id="presetValueForm" class="entry-form">
+            <form id="presetValueForm" class="inline-form">
               <label class="field">
                 <span class="field__label" data-i18n="step2.valueLabel">Value</span>
-                <input
-                  id="presetValueInput"
-                  type="text"
-                  data-i18n-placeholder="preset.valuePlaceholder"
-                  placeholder="e.g., kodak_ultramax_400"
-                  autocomplete="off"
-                  required
-                />
+                <input id="presetValueInput" class="input" type="text" autocomplete="off" aria-describedby="presetValueHint" required />
               </label>
-              <button class="button" type="submit" data-i18n="preset.addValue">Add value</button>
+              <button class="btn btn--secondary" type="submit" data-i18n="preset.addValue">Add value</button>
+              <p id="presetValueHint" class="field__hint"></p>
             </form>
-            <ul id="presetValueList" class="preset-values"></ul>
-          </div>
+            <ul id="presetValueList" class="rows"></ul>
+          </section>
         </div>
-
-        <div id="presetStatus" class="status"></div>
-      </div>
+      </section>
     </main>
 
-    <!-- Merge Modal Overlay -->
-    <div id="mergeOverlay" class="modal-overlay">
-      <div class="modal">
-        <div class="modal__header">
-          <h2 data-i18n="merge.title">Merge Presets</h2>
-          <button id="mergeClose" class="button button--ghost" type="button" data-i18n="merge.close">Close</button>
-        </div>
-        <p class="muted" data-i18n="merge.desc">Select groups and values to import.</p>
-        <div id="mergeContent" class="modal__body">
-          <div id="mergeSummary"></div>
-        </div>
-        <div class="modal__footer">
-          <div class="modal__actions">
-            <button id="mergeCancel" class="button button--ghost" type="button" data-i18n="merge.cancel">Cancel</button>
-            <button id="mergeConfirm" class="button" type="button" data-i18n="merge.confirm">Confirm merge</button>
+    <!-- Import / merge dialog -->
+    <dialog id="mergeDialog" class="dialog" aria-labelledby="mergeTitle">
+      <form method="dialog" class="dialog__inner">
+        <div class="dialog__head">
+          <div>
+            <h2 id="mergeTitle" class="dialog__title" data-i18n="merge.title">Import presets</h2>
+            <p class="card__hint" data-i18n="merge.desc">Choose what to add. Items you already have are unchecked.</p>
           </div>
+          <button class="icon-btn" value="cancel" type="submit" data-icon="x" data-i18n-aria="action.close" aria-label="Close"></button>
+        </div>
+        <p id="mergeSummary" class="dialog__summary"></p>
+        <div id="mergeContent" class="dialog__body"></div>
+        <div class="dialog__foot">
+          <button id="mergeReplace" class="btn btn--ghost btn--danger-text" type="button" data-i18n="merge.replace">Replace all with this file</button>
+          <span class="dialog__spacer"></span>
+          <button class="btn btn--ghost" value="cancel" type="submit" data-i18n="merge.cancel">Cancel</button>
+          <button id="mergeConfirm" class="btn btn--primary" type="button" data-i18n="merge.confirm">Add selected</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Image detail dialog -->
+    <dialog id="imageDetail" class="dialog dialog--wide" aria-labelledby="imageDetailTitle">
+      <div class="detail">
+        <div class="detail__preview">
+          <img id="imageDetailImg" alt="" />
+        </div>
+        <div class="detail__info">
+          <div class="dialog__head">
+            <div>
+              <h2 id="imageDetailTitle" class="dialog__title"></h2>
+              <p id="imageDetailMeta" class="card__hint"></p>
+            </div>
+            <button id="imageDetailClose" class="icon-btn" type="button" data-icon="x" data-i18n-aria="action.close" aria-label="Close"></button>
+          </div>
+          <table class="detail-table">
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="detail.tag">Tag</th>
+                <th scope="col" data-i18n="detail.before">Now</th>
+                <th scope="col" data-i18n="detail.after">After download</th>
+              </tr>
+            </thead>
+            <tbody id="imageDetailList"></tbody>
+          </table>
         </div>
       </div>
+    </dialog>
+
+    <div id="dropOverlay" class="drop-overlay" hidden>
+      <p data-i18n="step1.dropOverlay">Drop to add photos</p>
     </div>
 
-    <!-- Image Detail Overlay -->
-    <div id="imageDetailOverlay" class="image-detail">
-      <div class="image-detail__dialog">
-        <button id="imageDetailClose" class="button button--ghost image-detail__close" type="button">
-          <span data-i18n="merge.close">Close</span>
-        </button>
-        <div class="image-detail__preview">
-          <img id="imageDetailImg" src="" data-i18n-alt="loading.selectedImage" alt="Selected image" />
-        </div>
-        <div class="image-detail__info">
-          <div>
-            <p id="imageDetailTitle" class="image-detail__title"></p>
-            <p id="imageDetailMeta" class="image-detail__meta muted"></p>
-          </div>
-          <ul id="imageDetailList" class="detail-list"></ul>
-        </div>
-      </div>
-    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <footer class="footer">
       <a href="https://github.com/Merseong/web-exif-for-film" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <span class="footer__sep">·</span>
+      <span aria-hidden="true">·</span>
       <span>MIT License</span>
-      <span class="footer__sep">·</span>
+      <span aria-hidden="true">·</span>
       <span>© 2026 Merseong</span>
-      <span class="footer__sep">·</span>
+      <span aria-hidden="true">·</span>
       <span id="footerVersion"></span>
       <span id="footerUpdate"></span>
     </footer>
-
-    <!-- Loading Overlay -->
-    <div id="loadingOverlay" class="loading-overlay">
-      <div class="loading-overlay__content">
-        <div class="spinner"></div>
-        <p id="loadingText" class="loading-overlay__text" data-i18n="loading.working">Working...</p>
-      </div>
-    </div>
   </body>
 </html>

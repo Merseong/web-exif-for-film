@@ -1,50 +1,90 @@
 import { nextId, state, emit } from "./state.js";
 
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
+const THUMB_SIZE = 360;
 
-function toReadableSize(bytes) {
+export function toReadableSize(bytes) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export async function handleFiles(fileList) {
-  if (!fileList || fileList.length === 0) {
-    return { message: "No files selected.", tone: "warning" };
+function isJpeg(file) {
+  return file.type === "image/jpeg" || /\.jpe?g$/i.test(file.name);
+}
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+// Downscaled thumbnails keep memory low when a whole roll of large scans is loaded.
+async function makeThumbnail(file) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, THUMB_SIZE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+    return URL.createObjectURL(blob || file);
+  } catch {
+    return URL.createObjectURL(file);
   }
+}
 
-  const files = Array.from(fileList).filter(
-    (file) => file.type === "image/jpeg"
-  );
-  if (files.length === 0) {
-    return { message: "Only JPEG images are supported.", tone: "error" };
+async function fillThumbnails(images) {
+  for (const image of images) {
+    if (!state.images.includes(image)) continue;
+    image.thumbUrl = await makeThumbnail(image.file);
+    emit("thumb", image);
   }
+}
 
-  const results = await Promise.all(
-    files.map(async (file) => {
-      const dataUrl = await readFileAsDataUrl(file);
-      return {
-        id: nextId(),
-        name: file.name,
-        size: toReadableSize(file.size),
-        dataUrl,
-      };
-    })
-  );
+/** Adds JPEG files, skipping duplicates. Images are kept in natural file-name order (frame order). */
+export function addFiles(fileList) {
+  const files = Array.from(fileList || []);
+  const jpegs = files.filter(isJpeg);
+  const existing = new Set(state.images.map((img) => `${img.name}|${img.bytes}`));
 
-  state.images.push(...results);
+  const added = [];
+  jpegs.forEach((file) => {
+    const signature = `${file.name}|${file.size}`;
+    if (existing.has(signature)) return;
+    existing.add(signature);
+    added.push({
+      id: nextId(),
+      name: file.name,
+      file,
+      bytes: file.size,
+      size: toReadableSize(file.size),
+      thumbUrl: null,
+    });
+  });
+
+  state.images.push(...added);
+  state.images.sort((a, b) => collator.compare(a.name, b.name));
   emit("images");
-  return { message: `${results.length} image(s) loaded.`, tone: "success" };
+  fillThumbnails(added);
+
+  return {
+    added: added.length,
+    notJpeg: files.length - jpegs.length,
+    duplicate: jpegs.length - added.length,
+  };
+}
+
+function release(image) {
+  if (image.thumbUrl) URL.revokeObjectURL(image.thumbUrl);
 }
 
 export function removeImage(imageId) {
+  const image = state.images.find((img) => img.id === imageId);
+  if (image) release(image);
   state.images = state.images.filter((img) => img.id !== imageId);
+  emit("images");
+}
+
+export function clearImages() {
+  state.images.forEach(release);
+  state.images = [];
   emit("images");
 }

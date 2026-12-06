@@ -1,4 +1,5 @@
 import { state, emit } from "./state.js";
+import { t } from "./i18n.js";
 
 const STORAGE_KEY = "exifPresetGroups";
 
@@ -110,13 +111,13 @@ export function normalizePresets(raw) {
     ? parsed.groups.map(normalizeGroup).filter(Boolean)
     : [];
 
-  if (groups.length === 0) {
+  if (!Array.isArray(parsed.groups)) {
     return normalizePresets(clonePresets(DEFAULT_PRESETS));
   }
 
   let activeGroupId = parsed.activeGroupId;
   if (!groups.some((group) => group.id === activeGroupId)) {
-    activeGroupId = groups[0].id;
+    activeGroupId = groups[0]?.id ?? null;
   }
 
   return {
@@ -167,16 +168,16 @@ export function setActivePresetGroup(groupId) {
 export function addPresetGroup({ name, ifd, key, label }) {
   const cleanName = name.trim();
   if (!cleanName) {
-    throw new Error("Group name is required.");
+    throw new Error(t("err.groupName"));
   }
 
   const parsedKey = Number.parseInt(key, 10);
   if (Number.isNaN(parsedKey)) {
-    throw new Error("Select a valid EXIF tag.");
+    throw new Error(t("err.tag"));
   }
 
   if (!ifd) {
-    throw new Error("IFD is required.");
+    throw new Error(t("err.tag"));
   }
 
   const newGroup = {
@@ -206,18 +207,18 @@ export function removePresetGroup(groupId) {
 export function addPresetValue(groupId, valueLabel) {
   const group = state.presets.groups.find((item) => item.id === groupId);
   if (!group) {
-    throw new Error("Select or create a group first.");
+    throw new Error(t("status.createGroupFirst"));
   }
   const trimmed = valueLabel.trim();
   if (!trimmed) {
-    throw new Error("Value is required.");
+    throw new Error(t("err.empty"));
   }
 
   const duplicate = group.values.some(
     (item) => item.value.toLowerCase() === trimmed.toLowerCase()
   );
   if (duplicate) {
-    throw new Error("This value already exists in the selected group.");
+    throw new Error(t("err.valueExists"));
   }
 
   const value = { id: generateId("value"), label: trimmed, value: trimmed };
@@ -302,11 +303,6 @@ export function getDefaultPresets() {
 
 export function exportPresetJson() {
   return JSON.stringify(state.presets, null, 2);
-}
-
-export async function importPresetFile(file) {
-  const text = await file.text();
-  return importPresetJson(text);
 }
 
 export function importPresetJson(text) {
